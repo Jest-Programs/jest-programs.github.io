@@ -25,11 +25,12 @@
   <div class="app" id="app-name">Приложение</div>
   <div id="status"></div>
   <div id="main" style="display:none">
-    <div class="step">1. Нажмите кнопку ниже — токен попадёт в буфер обмена.</div>
-    <div class="step">2. Вернитесь в приложение и вставьте токен в указанное поле, затем подтвердите подключение.</div>
+    <div class="step" id="copy-status">Копирую токен в буфер обмена…</div>
+    <div class="step">2. Переключитесь в приложение и нажмите там «Вставить токен из буфера», затем «Включить Диск». Если вставка не сработала — вставьте вручную: Ctrl+V (ПК) или долгое касание поля → «Вставить» (телефон).</div>
     <div class="step"><input id="tok" class="tok" type="password" readonly placeholder="токен не получен"><br>
       <button class="ghost" id="show" type="button">Показать</button></div>
-    <button class="primary" id="copy" type="button">Скопировать токен</button>
+    <button class="primary" id="copy" type="button">Скопировать токен ещё раз</button>
+    <button class="primary" id="done" type="button">Готово — вернуться в приложение</button>
     <div class="note">Токен — как пароль: он даёт доступ к вашему Яндекс Диску. Он не отправляется никуда с этой страницы и не сохраняется здесь — только в буфере обмена и в приложении, куда вы его вставите.</div>
   </div>
 </div>
@@ -42,7 +43,7 @@
   var appName, where;
   if(st==='planner'){
     appName='Планировщик школьника';
-    where='вставьте в Планировщик школьника → Настройки → Диск → поле «OAuth-токен Диска», затем нажмите «Включить Диск»';
+    where='нажмите там «Вставить токен из буфера», затем «Включить Диск» (Настройки → Диск)';
   }else{
     appName='Семейный меджурнал';
     where='вставьте в «Семейный меджурнал» → Настройки → Синхронизация → поле «OAuth-токен», затем нажмите «Проверить связь»';
@@ -50,7 +51,6 @@
   document.getElementById('app-name').textContent=appName;
   document.title=appName+' — подключение Яндекс Диска';
   var stEl=document.getElementById('status'), mainEl=document.getElementById('main');
-  try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
   if(p.access_token){
     stEl.innerHTML='<span class="ok">Токен получен</span>';
     mainEl.style.display='';
@@ -60,6 +60,33 @@
   }else{
     stEl.innerHTML='<p>Страница для приёма токена. Открывать её нужно через кнопку подключения Яндекс Диска в приложении — после входа в Яндекс и нажатия «Разрешить» здесь появится токен.</p><p>Если вы попали сюда случайно — просто закройте страницу.</p>';
   }
+  try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
+  var copied=false;
+  function fallbackCopy(txt){
+    var ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';
+    document.body.appendChild(ta);ta.focus();ta.select();
+    var ok=false;try{ok=document.execCommand('copy');}catch(e){}
+    ta.remove();return ok;
+  }
+  function doCopy(cb){
+    var t=document.getElementById('tok').value;
+    if(!t){cb&&cb(false);return}
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(t).then(function(){cb&&cb(true)},function(){cb&&cb(fallbackCopy(t))});
+    }else{cb&&cb(fallbackCopy(t))}
+  }
+  var cs=document.getElementById('copy-status');
+  function markCopied(ok){
+    if(ok){copied=true;cs.innerHTML='✓ Токен скопирован в буфер обмена. Теперь: '+where+'.';}
+  }
+  function tryAutoCopy(){
+    if(copied)return;
+    doCopy(function(ok){if(!ok)cs.textContent='Не удалось скопировать автоматически — коснитесь экрана или нажмите «Скопировать токен ещё раз».';else markCopied(true);});
+  }
+  if(p.access_token){
+    tryAutoCopy();
+    document.addEventListener('pointerdown',function once(){if(!copied)tryAutoCopy();document.removeEventListener('pointerdown',once);},{once:true});
+  }
   document.getElementById('show').onclick=function(){
     var t=document.getElementById('tok');
     var shown=t.type==='password';
@@ -67,15 +94,20 @@
     this.textContent=shown?'Скрыть':'Показать';
   };
   document.getElementById('copy').onclick=function(){
-    var t=document.getElementById('tok').value;
-    function ok(){this.textContent='Токен скопирован ✓';}
-    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok.bind(this),function(){fallback(t);ok.call(document.getElementById('copy'));});}
-    else{fallback(t);ok.call(this);}
-    function fallback(txt){
-      var ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();
-      try{document.execCommand('copy');}catch(e){}
-      ta.remove();
-    }
+    doCopy(function(ok){
+      this.textContent=ok?'Токен скопирован ✓':'Не скопировалось — выделите токен и скопируйте вручную';
+      var btn=document.getElementById('copy');
+      btn.textContent=ok?'Скопирован ✓ (нажмите, если нужно ещё раз)':'Скопировать токен ещё раз';
+    }.bind(this));
+    markCopied(true);
+  };
+  document.getElementById('done').onclick=function(){
+    try{window.close()}catch(e){}
+    setTimeout(function(){
+      if(!window.closed){
+        alert('Вкладка не закрылась автоматически — закройте её («Назад» или крестик) и переключитесь в приложение: '+appName);
+      }
+    },400);
   };
 })();
 </script>
