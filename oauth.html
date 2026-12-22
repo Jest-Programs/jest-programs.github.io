@@ -102,10 +102,9 @@
     markCopied(true);
   };
   document.getElementById('done').onclick=function(){
-    var went=false;
-    try{if(history.length>1){history.back();went=true;}}catch(e){}
-    if(!went){cs.innerHTML='Не удалось вернуться автоматически — закройте вкладку «Назад» или переключитесь на приложение (кнопка квадратик/список окон). Токен уже в буфере обмена: '+where;return}
-    setTimeout(function(){cs.innerHTML='Если не перешло автоматически — вернитесь в приложение вручную («Назад» или переключение окон). Токен уже в буфере обмена: '+where;},700);
+    var steps=history.length-1;
+    if(steps>0){try{history.go(-steps);return}catch(e){}}
+    cs.innerHTML='Не удалось вернуться автоматически — закройте эту вкладку («Назад» или переключение окон). Токен уже в буфере обмена: '+where;
   };
 })();
 </script>
